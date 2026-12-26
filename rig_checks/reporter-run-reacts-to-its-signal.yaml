@@ -1,0 +1,60 @@
+feature: A reporter run still reacts to its signal now that every perception answer is a reading
+pr: [402]
+awaits_pr: 402
+essence: >-
+  The reporter's answer used to be forced into a pretend stage, and the rules
+  read that. It is now a reading of the reporter_signal question, answered by
+  perception's task runner. Every rule was exercised on simulated answers;
+  that a real reporter embryo coming on still speeds its embryo up, turns the
+  488 down and is not dropped while dark has not been seen.
+needs:
+  rig: A dish with reporter embryos before onset, two or more given the role test, and one lineaging embryo. 488 on. The agent on.
+  time: One reporter run, from before onset until the signal is bright; a few minutes of looking at each point
+  risk: The run's own light dose. If the speed-up or the ramp-down is lost, the onset is filmed at the slow interval or saturated.
+checks:
+  - id: lit-up-speeds-the-embryo-up
+    do: |-
+      1. Mark the embryos and give the reporter embryos the role test.
+      2. Type the ask sentence, then start the timelapse at the usual interval.
+      3. Watch a test embryo's tile on Embryos until its signal comes on.
+    ask: Enable the expression_monitoring mode for this run.
+    expect: >-
+      Each test embryo's investigations.jsonl gains one line per volume with
+      "question": "reporter_signal" and "by": "run", and its predictions.jsonl
+      is absent or empty. After three volumes running at lit_up the embryo's
+      interval drops to 60 s and timeline.jsonl has a trigger_fired for
+      test_onset_speedup. The other embryos keep their interval.
+    where: >-
+      embryos/<id>/investigations.jsonl and the session's timeline.jsonl. A
+      lost speed-up shows as acquired_at in the .meta.yaml files still at the
+      slow interval after the embryo is plainly lit.
+  - id: saturation-turns-the-488-down
+    do: Let a lit embryo run on until its reading is lit_up_saturating. Note the 488 power before and after each such volume, on Devices and in the volume's .meta.yaml.
+    expect: >-
+      Each volume read lit_up_saturating is followed by one step down of the
+      488 (1 % by the mode's defaults), never below the 2 % floor and never
+      up, and timeline.jsonl records each step with the old and new power.
+      Record whether the next volume is in fact dimmer and whether the answer
+      returns to lit_up.
+    where: >-
+      timeline.jsonl for the power steps, the device layer log for the laser
+      being set, and the next volume's projection for whether it is still
+      saturated.
+  - id: a-dark-reporter-is-not-dropped
+    do: Before onset, leave a test embryo reading no_signal for more than five volumes in a row.
+    expect: >-
+      The embryo is still imaged on every round and still has its reading per
+      volume. It is not stopped, and no stop line names it in timeline.jsonl.
+    where: >-
+      timeline.jsonl for an embryo stopped, and the embryo's
+      volumes/ folder for a round with no volume.
+  - id: two-questions-read-together
+    do: On a test embryo during the run, type the ask sentence. Compare trace.latency_s of the two readings of one volume with the time between the volume and the later of the two lines.
+    ask: Watch embryo 1 for its stage as well.
+    expect: >-
+      Each volume from the next one gives one reporter_signal line in
+      investigations.jsonl and one row in predictions.jsonl, the pair
+      arriving in about the time of the slower one, not the sum. The
+      test_onset_speedup rule still fires on three lit_up readings running;
+      a stage reading between them does not reset it.
+    where: The two files' asked_at and trace for that timepoint, and timeline.jsonl for the trigger_fired.

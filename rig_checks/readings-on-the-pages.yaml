@@ -1,0 +1,72 @@
+feature: The pages show every standing question, and Read for chooses what an embryo is read for
+pr: [403]
+awaits_pr: 403
+essence: >-
+  The strips, the tiles and the Read for panel were drawn from a seeded
+  session and driven in a browser against the simulated rig. Whether they
+  keep pace with a real run's cadence, whether a change made in the page
+  reaches the next real volume, and how a real reading's trail reads have not
+  been seen.
+needs:
+  rig: A dish with three embryos detected and registered, one of them a reporter embryo given the role test. A timelapse at the usual interval. The agent on.
+  time: 20 minutes, during a run
+  risk: None beyond the run's own. A question in words costs about $0.05 a volume.
+checks:
+  - id: tiles-keep-up-with-the-cadence
+    do: Start the timelapse and open Embryos. Watch the test embryo's tile and a lineaging embryo's through four volumes each. Open a second browser window mid-run.
+    expect: >-
+      The test embryo's tile has no stage bar and a line "Reporter signal:
+      ... ×N" that changes within a few seconds of each of its volumes, N
+      counting up while the answer holds. The other tile's stage bar grows a
+      cell per volume. The second window shows the same on both tiles. Record
+      the longest wait between a volume and its tile changing.
+    where: >-
+      The tile against the newest line of the embryo's investigations.jsonl
+      or predictions.jsonl. A tile that shows an older answer than the file
+      is the failure.
+  - id: read-for-takes-effect-at-the-next-volume
+    do: |-
+      1. During the run: Devices > Acquisition > Read for. Press the buttons of embryos 1 and 2 and tick Blank frame.
+      2. Press embryo 1's button only, open "Ask something else…", question "Has the embryo moved inside the eggshell since the last timepoint?", answers "yes, no, unclear", every 2, Ask.
+      3. After four timepoints, press the × beside that question.
+      4. Type the ask sentence.
+    ask: Watch embryo 2 for whether it is twitching, yes or no.
+    expect: >-
+      Both rosters' rows for embryos 1 and 2 read "stage, blank frame" and
+      embryo 3's reads "stage"; Blank frame is marked own and Stage role.
+      From their next volume the tiles of 1 and 2 carry a "Blank frame: ...
+      ×N" line and their investigations.jsonl gains a line per volume with
+      "question": "blank"; embryo 3's does not. The question in words shows
+      under the checkboxes at once with "every 2 timepoints" and is on the
+      tile at the embryo's next even timepoint. After × it leaves the panel
+      and the tile and no further line is written. The agent's question
+      appears in Read for for embryo 2 without a reload.
+    where: >-
+      embryos/<id>/embryo.yaml (profile) and investigations.jsonl against
+      the panel and the tiles; a refusal shows in the panel in the route's
+      words.
+  - id: the-embryo-panel-during-a-run
+    do: |-
+      1. On Embryos, click the tile of an embryo read for the stage and one more question. Under its timeline, Read for.
+      2. Open "each reading" under the stage, the newest timepoint, then the line under it. Leave it open through the next volume.
+      3. Type the ask sentence.
+    ask: Ask perception whether embryo 1 is in focus.
+    expect: >-
+      A strip per question; within a few seconds of each volume the strip's
+      bar grows and its ×N counts. The newest timepoint is at the top, with
+      the model's reasoning, then looks, seconds, the model's name and a
+      dollar cost from the real trace file. The open reading stays open and
+      the new timepoint appears above it. The agent's answer appears under
+      "Asked once" without a reload. No percentage or confidence anywhere in
+      the panel, and nothing reads "undefined".
+    where: The panel against the timepoint's traces/t<NNNN>.json and the embryo's investigations.jsonl.
+  - id: a-watch-only-firing-reads-would-have
+    do: Before an embryo reaches 2fold, type the ask sentence. Keep the Run tab open until the embryo reaches 2fold.
+    ask: Add a watch-only rule that would speed embryo 1 up to 30 s at 2fold.
+    expect: >-
+      On the Run tab the rule is listed with the dashed "watch only" mark.
+      When the embryo reaches 2fold a line "would have changed the interval
+      from ... s to 30 s on ... : nothing changed" appears under it within a
+      few seconds, the embryo's interval in the same summary is unchanged,
+      and the event log shows the row as WOULD_HAVE_FIRED.
+    where: The Run tab and the event log, against the "watch_only" trigger_fired line in timeline.jsonl.

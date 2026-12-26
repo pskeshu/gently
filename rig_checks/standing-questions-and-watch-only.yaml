@@ -1,0 +1,56 @@
+feature: An embryo is read for several standing questions, and a rule can watch without acting
+pr: [402]
+awaits_pr: 402
+essence: >-
+  A standing question in someone's own words was answered on synthetic
+  volumes, and a watch-only rule fired on answers a test wrote. What a real
+  question costs and how long it takes against a real interval, and how often
+  a rule would have acted too early on a real film, can only be counted
+  beside the microscope.
+needs:
+  rig: A dish with two or more calibrated embryos and a lineaging run going on them from before the 2fold stage. The agent on. Someone to note the true onset.
+  time: 15 minutes for the question and the budget; a film to hatching for the watch-only count, with a look at each firing
+  risk: None to the sample beyond the run's own. About $0.05 of model calls per answer to a question in words.
+checks:
+  - id: a-question-in-words-answers-within-the-cadence
+    do: During the run, type the ask sentence. Leave it for six timepoints, then type "Stop watching embryo 1 for that."
+    ask: Watch embryo 1 for "Has the embryo moved inside the eggshell since the last timepoint?", answers yes, no or unclear, every 2 timepoints.
+    expect: >-
+      The agent calls watch_for. A line appears in the embryo's
+      investigations.jsonl on every second timepoint with "by": "run" and an
+      answer that is one of the three words. Its trace.latency_s is well
+      under the embryo's interval, the next embryo's volume is not held up,
+      and the device layer log shows no volume read beyond the run's own.
+      After stop_watching no further line is written. Record trace.cost_usd
+      and trace.latency_s of a typical answer.
+    where: >-
+      embryos/<id>/investigations.jsonl, acquired_at across the round's
+      .meta.yaml files for a late volume, and the device layer log.
+  - id: a-watch-only-rule-changes-nothing
+    do: |-
+      1. Before the embryos reach 2fold, type the ask sentence. On a reporter run, also ask for add_test_onset_speedup with watch_only=true.
+      2. Let the film run to hatching. Note the timepoint at which each embryo truly reaches 2fold (or lights up).
+      3. Afterwards, list the lines of timeline.jsonl with "watch_only": true and set each against the true onset.
+    ask: Add a watch-only rule that would speed every embryo up to 30 s at 2fold, with confirm_timepoints 1.
+    expect: >-
+      No embryo's interval changes and no laser power changes for the whole
+      film. timeline.jsonl has a trigger_fired with "watch_only": true and
+      "would_have": "changed the interval from ... s to 30 s" at each firing.
+      Record, for this film, how many firings came before the true onset
+      (the false alarms) and how many timepoints late the first true one was.
+      A film repeated with confirm_timepoints 0 and 2 is a second and third
+      result; say which in the note.
+    where: >-
+      timeline.jsonl for the firings; acquired_at in the embryo's .meta.yaml
+      files for an interval that did change.
+  - id: the-budget-pauses-questions-in-words-only
+    do: Type the ask sentence and leave it until the question stops being answered. Then type "Raise the run's budget for questions to 5 dollars."
+    ask: Watch embryo 2 for "Is the embryo moving?", answers yes or no, with a run budget of 0.2 dollars.
+    expect: >-
+      After a handful of answers timeline.jsonl has one "Custom standing
+      questions are paused" line and no more lines are written for the
+      question, while the embryo's stage row in predictions.jsonl still
+      arrives every volume. After the budget is raised the question is
+      answered again on the next volume. timelapse.yaml's question_budget
+      shows what was spent.
+    where: timeline.jsonl, embryos/<id>/investigations.jsonl and the session's timelapse.yaml.

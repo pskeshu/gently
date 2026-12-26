@@ -1,0 +1,39 @@
+feature: A resumed run reads each embryo for what it was read for before the stop
+pr: [402]
+awaits_pr: 402
+essence: >-
+  A resumed embryo used to come back as lineaging whatever it had been. The
+  role, the embryo's own questions and what perception remembered are now
+  read back from embryo.yaml, timelapse.yaml and perception_state.json. The
+  tests resume a session they wrote themselves; a real reporter run stopped
+  with the app closed and started again has not been resumed.
+needs:
+  rig: A reporter run in progress with test embryos, one of them lit for long enough that its speed-up has fired, and one lineaging embryo with a question in words on it (the standing-questions checks leave one). The agent on.
+  time: 15 minutes, including closing and starting the app
+  risk: The rounds missed while the app is closed. If the role is lost, the test embryos are staged and their rules never fire for the rest of the run.
+checks:
+  - id: roles-and-questions-come-back
+    do: |-
+      1. Note each embryo's role and its line under the Embryos list (stage, reporter signal, and so on).
+      2. Stop the run, close the app, start it, and resume the session and its run.
+      3. Wait for one round.
+    expect: >-
+      Every embryo has the role and the questions it had. The next volume of
+      a test embryo adds a "question": "reporter_signal" line to its
+      investigations.jsonl and no row to predictions.jsonl. The question in
+      words is answered again on its own cadence without being asked for
+      again.
+    where: >-
+      embryos/<id>/embryo.yaml (role and profile) against
+      investigations.jsonl and predictions.jsonl after the resume. A lost
+      role shows as stage rows for a test embryo.
+  - id: perception-remembers-across-the-restart
+    do: Before closing the app, look for perception_state.json in the session folder. After the resume, read the first reading of the embryo whose speed-up had fired, and the stage embryo's tile.
+    expect: >-
+      perception_state.json is beside timelapse.yaml. The lit embryo's next
+      reporter reading has details.fired false (it fires once per embryo) and
+      its interval is still the fast one. The staged embryo's count of equal
+      readings carries on from before the stop and does not restart at 1.
+      The first answers to a question in words after a resume have no earlier
+      frames to compare with; record what they said.
+    where: The session's perception_state.json and timelapse.yaml (embryos.*.answers), and the first lines written after the resume.
