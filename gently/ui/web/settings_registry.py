@@ -304,7 +304,7 @@ SETTINGS: list[Setting] = [
         key="views.railCards",
         label="Bottom cam rail cards",
         help="Which cards on the Bottom cam rail are open — Camera, Stage, LED, Bottom "
-        "focus, Overview frames, Advanced. Each card's Show/Hide is the control; the "
+        "focus, Overview frames, Advanced, Read for. Each card's Show/Hide is the control; the "
         "choice is the rig's, kept as it is pressed, and every browser follows.",
         category="views",
         group="Devices",

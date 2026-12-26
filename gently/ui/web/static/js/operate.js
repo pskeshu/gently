@@ -4519,7 +4519,7 @@ const OperateManager = (function () {
         // Under each list embryos are selected from: where they are found
         // (Scope's rail) and where the run is laid out (Acquisition's table).
         if (typeof ReadForPanel !== 'undefined') {
-            ReadForPanel.mount('op-erail-readfor');
+            ReadForPanel.mount('op-erail-readfor', { summary: 'op-erail-readfor-summary' });
             ReadForPanel.mount('op-readfor');
         }
         mountFieldsPanels();
@@ -4549,8 +4549,10 @@ const OperateManager = (function () {
     // /api/ui/rail-cards when the pane wakes, written through on every
     // press, and every browser on the rig hears UI_RAIL_CARDS and follows.
     // Until the rig has said, what is used every minute opens and what is
-    // set once a night starts closed.
-    const DISCLOSE_DEFAULT = { camera: true, stage: true, led: true, focus: true, overview: false, advanced: false };
+    // set once a night starts closed. So does what the selected embryo is
+    // read for: closed it is one line, and the embryo list over it keeps
+    // its room.
+    const DISCLOSE_DEFAULT = { camera: true, stage: true, led: true, focus: true, overview: false, advanced: false, readfor: false };
     let _railCards = null;     // the rig's answer, once read
 
     function discloseState(key) {

@@ -95,18 +95,30 @@ def test_a_questions_readings_come_in_full_with_a_failure_as_a_failure(seeded):
 
 def test_the_stages_readings_are_its_predictions_each_with_its_trace(seeded):
     store, sid, client = seeded
-    kept = {"model": "a-model", "cost_usd": 0.012, "latency_s": 3.0}
-    (store._trace_dir(sid, "e01") / "t0003.json").write_text(
-        json.dumps({"predicted_stage": "comma", "trace": kept}), encoding="utf-8"
+    # The seed keeps a stage reading as the run does: the row, and the trace file.
+    (store._trace_dir(sid, "e01") / "t0000.json").unlink()
+    # A row from before readings: its own latency and features, a confidence, no trace.
+    store.store_prediction(
+        run_id=1,
+        session_id=sid,
+        embryo_id="e01",
+        timepoint=4,
+        predicted_stage="comma",
+        confidence=0.9,
+        reasoning="An older row.",
+        execution_time_ms=1500.0,
+        observed_features={"cells": 12},
     )
     got = client.get(f"/api/sessions/{sid}/embryos/e01/readings?question=stage").json()
     readings = got["readings"]
-    assert [r["timepoint"] for r in readings] == [0, 1, 2, 3]
+    assert [r["timepoint"] for r in readings] == [0, 1, 2, 3, 4]
     assert all(r["status"] == "ok" and r["by"] == "run" and r["reasoning"] for r in readings)
-    assert readings[3]["trace"] == kept
-    # With no trace file, what the prediction itself kept of the cost.
-    assert set(readings[0]["trace"]) == {"latency_s"}
-    assert readings[0]["details"]["observed_features"]
+    kept = readings[3]["trace"]
+    assert kept["model"] == "seeded-model" and kept["cost_usd"] > 0 and kept["latency_s"] > 0
+    # With no trace file, nothing is made up; an older row says what it kept of the cost.
+    assert readings[0]["trace"] == {}
+    assert readings[4]["trace"] == {"latency_s": 1.5}
+    assert readings[4]["details"] == {"observed_features": {"cells": 12}}
     assert "confidence" not in json.dumps(readings)
     # What was asked once is not a standing question's reading.
     assert all(r["question"] == "stage" for r in readings)

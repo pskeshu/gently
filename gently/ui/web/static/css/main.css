@@ -3962,6 +3962,11 @@ kbd {
     padding: 0 0.5rem;
 }
 
+/* A question that is not the stage: its answers along time, as its strip
+   is everywhere (readings.js), under the stage chart or in its place. */
+.vitals-answers { padding: 0 0.5rem 0.25rem; }
+.vitals-none { padding: 1rem 0.5rem; }
+
 .vitals-chart {
     display: block;
     width: 100%;
@@ -5071,29 +5076,6 @@ kbd {
     color: var(--text-muted);
 }
 
-.confidence-badge {
-    font-size: 0.7rem;
-    font-weight: 500;
-    padding: 0.15rem 0.4rem;
-    border-radius: 4px;
-    text-transform: uppercase;
-}
-
-.confidence-badge.high {
-    background: color-mix(in srgb, var(--accent-green) 20%, transparent);
-    color: var(--accent-green);
-}
-
-.confidence-badge.medium {
-    background: color-mix(in srgb, var(--accent-amber) 20%, transparent);
-    color: var(--accent-amber);
-}
-
-.confidence-badge.low {
-    background: color-mix(in srgb, var(--accent-red) 20%, transparent);
-    color: var(--accent-red);
-}
-
 .detection-timing {
     display: flex;
     align-items: center;
@@ -5375,31 +5357,6 @@ kbd {
     transform: scale(1.15);
     box-shadow: 0 0 0 2px var(--accent), 0 0 8px rgba(96, 165, 250, 0.4);
     z-index: 10;
-}
-
-.eval-dot.low .eval-dot-label { color: var(--accent-red); }
-
-.eval-dot.low {
-    background: var(--bg-hover);
-    border-color: color-mix(in srgb, var(--accent-red) 45%, transparent);
-}
-
-.eval-dot.medium {
-    background: color-mix(in srgb, var(--accent-amber) 15%, transparent);
-    border-color: color-mix(in srgb, var(--accent-amber) 30%, transparent);
-}
-
-.eval-dot.medium .eval-dot-label {
-    color: var(--accent-amber);
-}
-
-.eval-dot.high {
-    background: color-mix(in srgb, var(--accent-green) 15%, transparent);
-    border-color: color-mix(in srgb, var(--accent-green) 30%, transparent);
-}
-
-.eval-dot.high .eval-dot-label {
-    color: var(--accent-green);
 }
 
 .eval-dot.positive {
@@ -5794,28 +5751,6 @@ kbd {
 .detection-row-compact .result {
     font-size: 0.75rem;
     color: var(--text-muted);
-}
-
-.detection-row-compact .confidence {
-    font-size: 0.7rem;
-    padding: 0.1rem 0.35rem;
-    border-radius: 4px;
-    margin-left: auto;
-}
-
-.detection-row-compact .confidence.high {
-    background: color-mix(in srgb, var(--accent-green) 15%, transparent);
-    color: var(--accent-green);
-}
-
-.detection-row-compact .confidence.medium {
-    background: color-mix(in srgb, var(--accent-amber) 15%, transparent);
-    color: var(--accent-amber);
-}
-
-.detection-row-compact .confidence.low {
-    background: color-mix(in srgb, var(--accent-red) 15%, transparent);
-    color: var(--accent-red);
 }
 
 /* Load More Button */
@@ -6317,28 +6252,6 @@ kbd {
     font-size: 0.85rem;
     color: var(--text-muted);
 }
-
-.verdict-meta .confidence-indicator {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.confidence-bar {
-    display: flex;
-    gap: 2px;
-}
-
-.confidence-bar .bar {
-    width: 4px;
-    height: 12px;
-    background: var(--border);
-    border-radius: 2px;
-}
-
-.confidence-bar.high .bar { background: var(--accent-green); }
-.confidence-bar.medium .bar:nth-child(-n+2) { background: var(--accent-amber); }
-.confidence-bar.low .bar:first-child { background: var(--accent-red); }
 
 .vlm-observations {
     padding: 0 1rem 1rem;
@@ -7281,7 +7194,7 @@ kbd {
 
 /* ========================================
    ENHANCED DETECTION ROWS
-   Thumbnails, confidence dots, inline expansion
+   Thumbnails, inline expansion
    ======================================== */
 
 /* Compact Row with Thumbnail */
@@ -7368,25 +7281,6 @@ kbd {
 .compact-row-header .result {
     font-size: 0.8rem;
     color: var(--text-muted);
-}
-
-/* Confidence Dots */
-.confidence-dots {
-    display: flex;
-    gap: 3px;
-    margin-left: 0.5rem;
-}
-
-.confidence-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--border);
-    transition: background 0.15s ease;
-}
-
-.confidence-dot.filled {
-    background: var(--text-muted);
 }
 
 /* Interest Flag */
@@ -7653,7 +7547,7 @@ kbd {
     white-space: pre-wrap;
 }
 
-/* Verdict layout for stage + confidence */
+/* Verdict layout */
 .detail-verdict {
     display: flex;
     align-items: center;
@@ -7665,12 +7559,6 @@ kbd {
     font-weight: 700;
     font-size: 1rem;
     text-transform: uppercase;
-}
-
-.verdict-confidence {
-    font-weight: 400;
-    font-size: 0.85rem;
-    opacity: 0.8;
 }
 
 /* Transitional indicator */
@@ -11077,21 +10965,10 @@ a.settings-btn { display: inline-block; text-decoration: none; }
     box-sizing: border-box;
 }
 
-/* eval dots carry a label, so the shape is the border: dashed = low,
-   half-filled = medium, heavy ring = high, filled (unchanged) = positive */
-.eval-dot.low { border-style: dashed; }
-.eval-dot.medium {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-amber) 30%, transparent) 50%, transparent 50%);
-}
-.eval-dot.high { border-width: 2px; }
-
 /* text-only states */
-.conf-high::before { content: '✓ '; }
-.conf-med::before,
 .vitals-warn::before,
 .board-col-pace.pace-slow::before { content: '! '; }
 .board-col-pace.pace-slow-bad::before { content: '!! '; }
-.conf-low::before,
 .vitals-critical::before,
 .settings-row-status.is-err::before,
 .settings-result.is-err::before { content: '✕ '; }

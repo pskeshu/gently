@@ -36,11 +36,15 @@ const ReadForPanel = (() => {
     const numberOf = id => { const m = String(id).match(/(\d+)/); return m ? m[1] : id; };
     const roleOf = e => e.role || 'unassigned';
 
-    function mount(hostId) {
+    /** `opts.summary`: the id of an element outside the panel that says, in
+     *  one line, what the panel would (the rail's card, which folds and has
+     *  its own heading). */
+    function mount(hostId, opts) {
         const host = document.getElementById(hostId);
         if (!host || hosts.includes(host)) return;
+        host._summary = opts && opts.summary ? document.getElementById(opts.summary) : null;
         host.innerHTML = `
-            <h3 class="op-panel-name">Read for</h3>
+            ${host._summary ? '' : '<h3 class="op-panel-name">Read for</h3>'}
             <div class="op-seg rf-for" data-rf="for" role="group" aria-label="The embryos a change goes to"></div>
             <p class="rf-who" data-rf="who"></p>
             <ul class="rf-list" data-rf="known" aria-label="What perception can read on every volume"></ul>
@@ -163,6 +167,13 @@ const ReadForPanel = (() => {
             : many ? `<b>${embs.length} embryos</b> (${embs.map(e => esc(numberOf(e.id))).join(', ')}): a change goes to each.`
             : `<b>Embryo ${esc(numberOf(embs[0].id))}</b>${embs[0].nickname ? ` · ${esc(embs[0].nickname)}` : ''} · role ${esc(words(roleOf(embs[0])))}. Pick more to change several at once.`;
         host.querySelector('.rf-add').hidden = !embs.length;
+        if (host._summary) {
+            const reads = e => (typeof RosterPanel !== 'undefined' ? RosterPanel.reads(e) : '');
+            host._summary.innerHTML = !all.length ? 'No embryos yet.'
+                : !embs.length ? 'Select an embryo to see what it is read for.'
+                : many ? `${embs.length} embryos selected`
+                : `Embryo ${esc(numberOf(embs[0].id))}: ${reads(embs[0])}`;
+        }
 
         const carries = name => embs.filter(e => (e.questions || []).some(q => q.name === name));
         const preset = name => embs.filter(e => (presets[roleOf(e)] || []).includes(name));

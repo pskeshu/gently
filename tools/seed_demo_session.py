@@ -159,23 +159,39 @@ def seed(store: FileStore, *, n_embryos: int, n_timepoints: int, seed_val: int) 
                 )
             else:
                 idx = min(int(start) + t // 2, len(STAGES) - 1)
-                transitional = t % 5 == 4
+                reasoning = (
+                    f"{'Transitioning: ' if t % 5 == 4 else ''}"
+                    f"nuclei count and furrow geometry consistent with {STAGES[idx]}."
+                )
+                # As the run keeps a stage reading (TimelapseOrchestrator.
+                # _keep_trace): a row of predictions.jsonl and, beside it, the
+                # trace file with what the reading cost.
+                tokens = int(rng.integers(2400, 3200))
                 store.store_prediction(
                     run_id=run_id,
                     session_id=sid,
                     embryo_id=eid,
                     timepoint=t,
                     predicted_stage=STAGES[idx],
-                    confidence=float(np.clip(rng.normal(0.84, 0.09), 0.4, 0.99)),
-                    reasoning=(
-                        f"{'Transitioning: ' if transitional else ''}"
-                        f"nuclei count and furrow geometry consistent with {STAGES[idx]}."
-                    ),
-                    is_transitional=transitional,
-                    execution_time_ms=float(rng.uniform(600, 2200)),
-                    observed_features={
-                        "cells": int(min(2 + t, 40)),
-                        "symmetry": round(float(rng.uniform(0.6, 0.98)), 2),
+                    reasoning=reasoning,
+                    trace_data={
+                        "session_id": sid,
+                        "embryo_id": eid,
+                        "timepoint": t,
+                        "timestamp": acquired.isoformat(timespec="seconds"),
+                        "reasoning": reasoning,
+                        "trace": {
+                            "model": "seeded-model",
+                            "calls": 1,
+                            "input_tokens": tokens,
+                            "output_tokens": 180,
+                            "cost_usd": round(tokens * 3e-6 + 180 * 15e-6, 4),
+                            "latency_s": round(float(rng.uniform(0.6, 2.2)), 2),
+                            "stop_reason": "end_turn",
+                            "error": None,
+                        },
+                        "predicted_stage": STAGES[idx],
+                        "stability": 1 + (t % 2 if idx < len(STAGES) - 1 else t),
                     },
                 )
             if i == 2 and t % ASKED_EVERY == 0:

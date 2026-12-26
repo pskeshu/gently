@@ -26,7 +26,7 @@ from gently.ui.web.auth import require_control
 logger = logging.getLogger(__name__)
 
 FILENAME = "rail_cards.json"
-CARDS = ("camera", "stage", "led", "focus", "overview", "advanced")
+CARDS = ("camera", "stage", "led", "focus", "overview", "advanced", "readfor")
 
 
 def _root() -> Path:

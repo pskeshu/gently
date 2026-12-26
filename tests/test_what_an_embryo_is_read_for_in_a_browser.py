@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -207,6 +208,11 @@ def _shot(page, name):
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(Path(out) / f"{name}.png"))
+        # And the same surface in the dark, to be looked at.
+        page.evaluate("ThemeManager.setTheme('dark')")
+        page.wait_for_timeout(700)  # the theme's colours ease in
+        page.screenshot(path=str(Path(out) / f"{name}-dark.png"))
+        page.evaluate("ThemeManager.setTheme('light')")
 
 
 def _call(app, method, path, body=None):
@@ -449,7 +455,8 @@ def _read_for(page, app, pane="scope", host="#op-erail-readfor", roster="#op-era
     page.locator('nav button[data-tab="devices"]').click()
     page.locator(f'button.view-btn[data-view="{pane}"]').click()
     panel = page.locator(host)
-    panel.locator("input[data-q]").first.wait_for(timeout=20_000)
+    # (In Scope's rail the panel is a card that is folded until an embryo is selected.)
+    panel.locator("input[data-q]").first.wait_for(state="attached", timeout=20_000)
 
     def row(embryo):
         return page.locator(f'{roster} [data-embryo="{embryo}"]')
@@ -496,6 +503,32 @@ def test_a_built_in_question_is_ticked_onto_two_embryos_at_once(page, app):
         elif q["cost"] != "low":
             assert "a model call per volume" in line.locator(".rf-cost").inner_text()
 
+    # In the rail it is a card that folds like the others there. It starts
+    # folded: one line saying what the selected embryo is read for, and the
+    # embryo list over it has the room.
+    card = page.locator(".op-rail-readfor")
+    summary = page.locator("#op-erail-readfor-summary")
+    row("e02").locator(".rp-label").click()
+    assert panel.is_hidden()
+    assert summary.inner_text() == "Embryo 02: reporter signal"
+    for width, height in ((1500, 950), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        # Over the folded card the list shows all five embryos on the
+        # desktop screen, and most of them on a laptop's.
+        box = page.locator("#op-erail-list").bounding_box()
+        rows = [r.bounding_box() for r in page.locator("#op-erail-list [data-embryo]").all()]
+        seen = [r for r in rows if r["y"] + r["height"] <= box["y"] + box["height"] + 1]
+        assert len(seen) >= (5 if height == 950 else 3), (width, height, len(seen))
+        _shot(page, f"read-for-scope-folded-{width}x{height}")
+    # Opened, it is the catalogue; the rig keeps the choice (config/rail_cards.json).
+    card.get_by_role("button", name="Show").click()
+    panel.locator("input[data-q]").first.wait_for(timeout=10_000)
+    assert summary.is_hidden()
+    page.wait_for_function(
+        "() => fetch('/api/ui/rail-cards').then(r => r.json()).then(d => d.cards.readfor === true)"
+    )
+    _shot(page, "read-for-scope-open-1366x768")
+    page.set_viewport_size({"width": 1500, "height": 950})
     # One embryo: what its role gives it is ticked, and marked as the role's.
     row("e01").locator(".rp-label").click()
     assert "Embryo 01" in panel.locator(".rf-who").inner_text()
@@ -642,7 +675,7 @@ def test_the_embryos_panel_has_its_readings_at_three_depths(page, app):
         return panel.locator(f'.q-strip[data-q="{name}"]')
 
     assert panel.locator(".q-strip .q-label").all_inner_texts() == ["Stage", WATCHED, DRIFT]
-    assert strip("stage").locator(".q-answer").inner_text() == "pretzel"
+    assert strip("stage").locator(".q-answer").inner_text() == "hatching"
     assert strip("stage").locator(".q-stable").inner_text().startswith("×")
     assert strip(watched).locator(".q-answer").inner_text() == "yes"
     assert strip(watched).locator(".q-stable").inner_text() == "×2"
@@ -660,12 +693,13 @@ def test_the_embryos_panel_has_its_readings_at_three_depths(page, app):
     each.first.wait_for(timeout=10_000)
     assert each.count() == 12
     assert each.first.locator(".asked-t").inner_text() == "t11"
-    assert each.first.locator(".asked-answer").inner_text() == "pretzel"
+    assert each.first.locator(".asked-answer").inner_text() == "hatching"
     each.first.locator(":scope > summary").click()
-    assert "consistent with pretzel" in each.first.locator(".asked-body p").inner_text()
+    assert "consistent with hatching" in each.first.locator(".asked-body p").inner_text()
     # The full trail: what it looked at and what it cost.
     cost = each.first.locator(".asked-looks > summary")
-    assert cost.inner_text().startswith("0 looks · ")
+    # (As the run keeps them: the model, what the reading cost and how long it took.)
+    assert re.fullmatch(r"0 looks · \$0\.\d{3} · \d+ s · seeded-model", cost.inner_text())
     cost.click()
     assert "%" not in panel.inner_text() and "confidence" not in panel.inner_text().lower()
     _shot(page, "embryo-panel")
@@ -767,18 +801,85 @@ def test_a_reporters_word_is_never_shown_as_a_stage(page, app):
     assert "Hatching" in staged
     _shot(page, "embryo-table")
     page.locator('#view-switcher button.view-btn[data-view="vitals"]').click()
-    vitals = page.locator('.vitals-strip[data-embryo-id="e02"]')
-    assert vitals.locator(".vitals-stage").inner_text() == "Reporter signal: lit up saturating ×2"
-    # Where the confidence word was: how long the stage has held, or nothing.
-    assert vitals.locator(".vitals-conf").count() == 0
-    held = page.locator('.vitals-strip[data-embryo-id="e01"] .vitals-conf').inner_text()
+
+    def strip(embryo):
+        return page.locator(f'.vitals-strip[data-embryo-id="{embryo}"]')
+
+    # A reporter: its question's answers along time, in the strip every page
+    # draws; no stage chart, and no judgement of a progress it does not have.
+    strip("e02").locator(".q-strip").wait_for(timeout=10_000)
+    assert strip("e02").locator(".q-label").inner_text() == "Reporter signal"
+    assert strip("e02").locator(".q-answer").inner_text() == "lit up saturating"
+    assert (
+        strip("e02").locator(".vitals-chart, .vitals-point, .vitals-status, .vitals-stage").count()
+        == 0
+    )
+    # A staged embryo: the chart, how long the stage has held where the
+    # confidence word was, the badge; and no strip repeating the stage.
+    assert strip("e01").locator(".vitals-point").count() == 12
+    held = strip("e01").locator(".vitals-conf").inner_text()
     assert held.startswith("×") and held[1:].isdigit()
-    words = page.locator("#embryos-tab, #tab-embryos, main").first.inner_text().lower()
-    assert "high" not in words.split() and "medium" not in words.split()
+    assert strip("e01").locator(".vitals-status").count() == 1
+    assert strip("e01").locator(".q-strip").count() == 0
+    # Read for the stage and for more: both.
+    assert strip("e03").locator(".vitals-point").count() == 12
+    assert strip("e03").locator(".q-strip .q-label").all_inner_texts() == [WATCHED, DRIFT]
+    # Nothing read yet says so.
+    assert strip("e05").locator(".vitals-none").inner_text() == "No readings yet."
+    assert strip("e05").locator(".vitals-chart, .vitals-status").count() == 0
+    said = page.locator("#view-vitals").inner_text().lower().split()
+    assert not {"high", "medium", "low", "confidence"} & set(said)
     _shot(page, "embryo-vitals")
-    # Its answers are not points on the chart of stages.
-    assert vitals.locator(".vitals-point").count() == 0
-    assert page.locator('.vitals-strip[data-embryo-id="e01"] .vitals-point').count() == 12
+
+
+def test_the_film_view_says_each_cell_by_its_question(page, app):
+    """Film has no button on the Embryos page any more. It is still the page
+    someone opens on who chose it in Settings ("Embryos opens on: Film"), and
+    one of the Atrium's views."""
+    page.goto(app["url"], wait_until="domcontentloaded")
+    page.evaluate("SettingsStore.set('defaultView', 'filmstrip')")
+    page.reload(wait_until="domcontentloaded")
+    page.locator('nav button[data-tab="embryos"]').click()
+    film = page.locator("#view-filmstrip")
+    rows = film.locator(".filmstrip-row:not(.filmstrip-bf-row)")
+    rows.first.wait_for(timeout=20_000)
+    # (The questions' labels come with the embryo list, a moment after the rows.)
+    film.locator(".filmstrip-stage", has_text=re.compile("Reporter signal")).wait_for(
+        timeout=10_000
+    )
+
+    staged, reporter = rows.nth(0), rows.nth(1)
+    assert staged.locator(".filmstrip-name").inner_text() == "e01"
+    assert staged.locator(".filmstrip-stage").inner_text() == "Hatching"
+    cells = staged.locator(".filmstrip-cell")
+    assert cells.count() == 12
+    assert cells.last.get_attribute("title") == "T11 — Hatching"
+    assert cells.last.locator(".filmstrip-stage-label").inner_text() == "Hatching"
+
+    assert (
+        reporter.locator(".filmstrip-stage").inner_text() == "Reporter signal: lit up saturating ×2"
+    )
+    cells = reporter.locator(".filmstrip-cell")
+    assert cells.count() == 12
+    # A cell's tooltip says the answer with its question; under it, the word.
+    assert cells.last.get_attribute("title") == "T11 — Reporter signal: lit up saturating"
+    assert cells.last.locator(".filmstrip-stage-label").inner_text() == "lit up saturating"
+    # In the question's palette, as its strip has it; a stage on the ramp.
+    colour = "e => getComputedStyle(e).color"
+    palette = page.evaluate(
+        "() => [1,2,3,4,5,6].map(n => { const i = document.createElement('i');"
+        " i.style.color = `var(--q-${n})`; document.body.append(i);"
+        " const c = getComputedStyle(i).color; i.remove(); return c; })"
+    )
+    label = cells.last.locator(".filmstrip-stage-label")
+    assert label.evaluate(colour) in palette
+    assert cells.first.locator(".filmstrip-stage-label").evaluate(colour) in palette
+    assert staged.locator(".filmstrip-stage-label").last.evaluate(colour) not in palette
+    words = " ".join(
+        c.get_attribute("title") for c in film.locator(".filmstrip-cell").all()
+    ).lower()
+    assert not {"high", "medium", "low", "confidence"} & set(words.replace("—", " ").split())
+    _shot(page, "film")
 
 
 def test_the_budget_running_out_shows_as_paused_at_once(page, app):
@@ -887,3 +988,88 @@ def test_a_rule_that_only_watches_says_what_it_would_have_done(page, app):
     reading.dispatch_event("click")
     assert "stable_for" in reading.locator("pre").text_content()
     assert "confidence" not in reading.locator("pre").text_content()
+
+
+# ---- in the dark ---------------------------------------------------------------
+
+_COLOURS = """sel => {
+    const probe = v => { const i = document.createElement('i'); i.style.color = v;
+        document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+    const got = {};
+    for (const n of [1, 2, 3, 4, 5, 6]) got[`--q-${n}`] = probe(`var(--q-${n})`);
+    got['--q-plain'] = probe('var(--q-plain)');
+    for (const s of sel) got[s] = getComputedStyle(document.querySelector(s)).color;
+    return got;
+}"""
+
+# Anything under these that is drawn light, or written dark, was given a colour
+# of the light theme's by hand. (A bar's segments are the answers' colours, and
+# a checkbox is the browser's own.)
+_LEFT_LIGHT = """roots => {
+    const lum = c => {
+        const m = c.match(/[\\d.]+/g).map(Number);
+        if (m.length > 3 && m[3] === 0) return null;
+        const [r, g, b] = m.slice(0, 3).map(v => {
+            v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const bad = [];
+    for (const root of document.querySelectorAll(roots)) {
+        for (const n of [root, ...root.querySelectorAll('*')]) {
+            if (!n.checkVisibility() || n.closest('.stage-bar')) continue;
+            if (n.matches('input[type=checkbox]')) continue;
+            const cs = getComputedStyle(n);
+            const bg = lum(cs.backgroundColor);
+            const says = [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim());
+            const who = n.className || n.tagName;
+            if (bg !== null && bg > 0.5) bad.push(`${who}: background ${cs.backgroundColor}`);
+            if (says && lum(cs.color) < 0.15) bad.push(`${who}: text ${cs.color}`);
+        }
+    }
+    return bad;
+}"""
+
+
+def _dark(page, on=True):
+    page.evaluate("t => ThemeManager.setTheme(t)", "dark" if on else "light")
+    page.wait_for_timeout(700)  # the theme's colours ease in
+
+
+def test_the_dark_theme_has_its_own_colours_for_what_was_read(page, app):
+    tile = _tiles(page, app)
+    tile("e03").click()
+    panel = page.locator("#embryo-readings")
+    panel.locator(".q-strip").first.wait_for(timeout=20_000)
+    panel.locator('.q-strip[data-q="stage"] .q-readings > summary').click()
+    panel.locator(".asked-one").first.wait_for(timeout=10_000)
+    text = [
+        "#embryo-readings .q-label",
+        "#embryo-readings .q-answer",
+        "#embryo-readings .stage-bar-key",
+        "#embryo-readings .asked-answer",
+        "#embryo-readings .asked-t",
+        ".tile-answer",
+    ]
+    light = page.evaluate(_COLOURS, text)
+    # (The check below does see: in the light, the text here is dark.)
+    assert page.evaluate(_LEFT_LIGHT, "#embryo-readings")
+    _dark(page)
+    dark = page.evaluate(_COLOURS, text)
+    assert all(light[k] != dark[k] for k in light), (light, dark)
+    assert page.evaluate(_LEFT_LIGHT, "#embryo-readings, .tile-answer") == []
+    page.locator('#view-switcher button.view-btn[data-view="vitals"]').click()
+    page.locator(".vitals-answers .q-strip").first.wait_for(timeout=10_000)
+    assert page.evaluate(_LEFT_LIGHT, ".vitals-answers, .vitals-none") == []
+    _dark(page, False)
+
+    # The editor, on Acquisition: the catalogue, a mark of where a question
+    # comes from, one that cannot be changed.
+    editor, _row = _read_for(page, app, pane="acquire", host="#op-readfor")
+    _pick(editor, "e01")
+    editor.locator(".rf-from").first.wait_for(timeout=10_000)
+    text = ["#op-readfor .rf-pick", "#op-readfor .rf-what", "#op-readfor .rf-from"]
+    light = page.evaluate(_COLOURS, text)
+    _dark(page)
+    dark = page.evaluate(_COLOURS, text)
+    assert all(light[k] != dark[k] for k in text), (light, dark)
+    assert page.evaluate(_LEFT_LIGHT, "#op-readfor, #op-erail-readfor-summary") == []

@@ -2360,6 +2360,11 @@ body.ux-v2 .app-main:has(> #devices-content.active) > .v2-strip { display: none;
    line each with its remove, and the form that adds one. */
 .op-acq-readfor { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
 .rf-for .op-segbtn { padding: 1px 6px; font-family: var(--op-mono); }
+/* In Scope's rail it is a card that folds: one line when closed. */
+.op-acq-readfor[hidden] { display: none; }
+.op-rail-readfor { display: flex; flex-direction: column; gap: 4px; }
+.op-rail-readfor[data-open="1"] > .rf-summary { display: none; }
+.rf-summary .rp-reads { display: inline; font-size: inherit; white-space: normal; }
 .rf-who { margin: 0; line-height: 1.35; color: var(--op-ink-dim); }
 .rf-who b { color: var(--op-ink); }
 .rf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }

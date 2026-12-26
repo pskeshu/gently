@@ -32,7 +32,8 @@ RAIL = HTML[HTML.index('id="op-erail"') : HTML.index('class="op-panearea"')]
 
 def test_what_folds_is_what_is_set_once_a_night():
     cards = re.findall(r'data-disclose="([a-z]+)"', VIEW)
-    assert cards == ["overview"], cards
+    # (and what the selected embryo is read for, which is one line when closed)
+    assert cards == ["readfor", "overview"], cards
     block = RAIL[RAIL.index('data-disclose="overview"') :]
     head = block[: block.index("data-disclose-toggle")]
     assert 'class="op-disc-head"' in head
@@ -64,7 +65,7 @@ def test_one_rule_wired_once_and_kept_by_the_rig():
     assert "saveRailCard(key, open)" in fn and "localStorage" not in fn
     assert (
         "const DISCLOSE_DEFAULT = { camera: true, stage: true, led: true, focus: true, "
-        "overview: false, advanced: false };"
+        "overview: false, advanced: false, readfor: false };"
     ) in OPERATE
 
 

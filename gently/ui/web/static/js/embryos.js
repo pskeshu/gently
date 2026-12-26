@@ -204,7 +204,9 @@ const EmbryosManager = {
         ClientEventBus.on('EMBRYOS_UPDATE', (data) => {
             this._readFor = Object.fromEntries(((data && data.embryos) || [])
                 .map(e => [e.id, { questions: e.questions, answers: e.answers }]));
+            // The questions' labels come with this list: whatever view is up says them.
             if (this.currentView === 'default') this.renderEmbryoCards();
+            else this._renderActiveView();
             this.loadReadings();
         });
         // The run's budget for questions ran out: what is paused comes with the
@@ -558,8 +560,29 @@ const EmbryosManager = {
                 break;
             case 'vitals':
                 this.renderVitalsView();
+                this.loadVitalsReadings();
                 break;
         }
+    },
+
+    // Vitals draws each embryo by what it is read for: the answers of every
+    // standing question along time, from the session's files (so a page
+    // opened mid-run has them), read again a moment after a reading lands.
+    _vitalsReadings: {},
+    loadVitalsReadings() {
+        clearTimeout(this._vitalsTimer);
+        this._vitalsTimer = setTimeout(async () => {
+            const sid = this.currentSessionId;
+            if (!sid || this.currentView !== 'vitals') return;
+            try {
+                const r = await fetch(`/api/sessions/${encodeURIComponent(sid)}`);
+                if (!r.ok) return;
+                const d = await r.json();
+                this._vitalsReadings = Object.fromEntries((d.embryos || []).map(e => [e.embryo_id, e]));
+                this._vitalsOntology = d.stage_ontology;
+            } catch (_) { return; }
+            if (this.currentView === 'vitals') this.renderVitalsView();
+        }, 300);
     },
 
     // ==========================================
@@ -1155,7 +1178,13 @@ const EmbryosManager = {
         }
         html += '</div>';
         html += '<div class="vitals-detail" id="vitals-detail"></div>';
+        // A list of readings someone has open stays open through a redraw.
+        const was = typeof Readings !== 'undefined' ? Readings.opened(container) : [];
         container.innerHTML = html;
+        if (typeof Readings !== 'undefined') {
+            Readings.wire(container, this.currentSessionId);
+            Readings.reopen(container, was);
+        }
 
         // Click handlers on SVG data points
         container.querySelectorAll('.vitals-point').forEach(pt => {
@@ -1200,9 +1229,21 @@ const EmbryosManager = {
         const sorted = [...reasoning].sort((a, b) => (a.timepoint ?? 0) - (b.timepoint ?? 0));
 
         const shortName = embryo.embryoId.replace(/embryo_?/i, 'E');
-        const latest = sorted.length > 0 ? sorted[sorted.length - 1] : null;
+        // The chart, the pace and the badge are the stage question's: they
+        // are drawn from its readings and from nothing else.
+        const staged = sorted.filter(r => this.stageOf(r));
+        const latest = staged.length > 0 ? staged[staged.length - 1] : null;
         const says = this.glance(embryo);
         const currentStage = says.stage || '—';
+        // Every other question the embryo is read for: its answers along
+        // time, as its strip everywhere else. With no stage reading, the
+        // stage's too (it says it has no answer yet).
+        const read = (this._vitalsReadings[embryo.embryoId] || {}).questions || [];
+        const others = staged.length ? read.filter(q => q.name !== 'stage') : read;
+        const answered = others.some(q => (q.readings || []).some(r => r.answer != null));
+        const strips = (staged.length ? others.length : answered) && typeof Readings !== 'undefined'
+            ? `<div class="vitals-answers">${Readings.strips({ embryo_id: embryo.embryoId, questions: others }, this._vitalsOntology)}</div>`
+            : '';
         // How many readings in a row gave the stage (a labelled answer says its own).
         const held = { ...((this._readFor[embryo.embryoId] || {}).answers || {}), ...(embryo.answers || {}) }.stage;
         const stable = says.stage && held && held.stable_for ? `×${held.stable_for}` : '';
@@ -1272,8 +1313,7 @@ const EmbryosManager = {
         // Actual trace
         let actualPath = '';
         let pointsHtml = '';
-        // The chart is of stages: only the stage question's answers are on it.
-        sorted.filter(r => this.stageOf(r)).forEach((item, i) => {
+        staged.forEach((item, i) => {
             const timestamp = item.timestamp ? new Date(item.timestamp).getTime() : experimentStart + (item.timepoint || 0) * (this.state.baseInterval || 120) * 1000;
             const minutes = (timestamp - experimentStart) / 60000;
             const x = padLeft + (minutes / maxMinutes) * chartW;
@@ -1308,13 +1348,17 @@ const EmbryosManager = {
             <div class="vitals-strip" data-embryo-id="${embryo.embryoId}">
                 <div class="vitals-info">
                     <span class="vitals-name">${shortName}</span>
+                    ${staged.length ? `
                     <span class="vitals-stage" style="color:${stageColor(currentStage)}">${this.escapeHtml(says.text)}</span>
                     ${stable ? `<span class="vitals-conf" title="Readings in a row that gave this stage">${stable}</span>` : ''}
                     <span class="vitals-rate">${rate}</span>
                     <span class="vitals-eta">${eta}</span>
-                    ${statusBadge}
+                    ${statusBadge}` : ''}
                 </div>
-                <div class="vitals-chart-container">${svg}</div>
+                <div class="vitals-chart-container">
+                    ${staged.length ? svg : ''}
+                    ${strips || (staged.length ? '' : '<div class="q-none vitals-none">No readings yet.</div>')}
+                </div>
             </div>
         `;
     },
@@ -1676,6 +1720,7 @@ const EmbryosManager = {
         if (!embryo) return;
         // Whoever asked, the selected embryo's panel has a reading to show.
         if (embryoId === this.selectedEmbryoId) this.loadReadings();
+        if (this.currentView === 'vitals') this.loadVitalsReadings();
         // A question put once is not the embryo's current state: it is in the
         // panel's "asked once" and on the session's card.
         if (data.by && data.by !== 'run') return;

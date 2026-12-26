@@ -564,7 +564,19 @@
                        up: every question perception has, a checkbox each
                        (panels/read-for.js). The same panel is under
                        Acquisition's table. #}
-                    <div class="op-panel op-rail-box op-acq-readfor" id="op-erail-readfor" data-surface="scope"></div>
+                    {# A card that folds, as the overview frames' does
+                       (operate.js, wireDisclosures; the choice is the rig's).
+                       Closed, as it starts, it is one line saying what the
+                       selected embryo is read for, so the embryo list keeps
+                       its room. #}
+                    <div class="op-panel op-rail-box op-rail-readfor" data-disclose="readfor" data-surface="scope">
+                      <div class="op-disc-head">
+                        <h3 class="op-panel-name" title="What perception is asked of each volume of the selected embryos">Read for</h3>
+                        <button class="op-btn op-btn-quiet op-disc-btn" type="button" data-disclose-toggle aria-expanded="false" aria-controls="op-erail-readfor">Show</button>
+                      </div>
+                      <div class="op-cap op-disc-keep rf-summary" id="op-erail-readfor-summary"></div>
+                      <div class="op-acq-readfor" id="op-erail-readfor" hidden></div>
+                    </div>
                     {# The fields of view the brightfield overview is taken
                        from: a list like the embryos', because it is the same
                        kind of thing for the other channel — the places a run

@@ -480,11 +480,6 @@ td.slog-proj { overflow: visible; position: relative; }
     color: var(--bg-dark);
 }
 
-.confidence {
-    font-size: 12px;
-    color: var(--text-muted);
-}
-
 .detection-reasoning {
     font-size: 13px;
     color: var(--text-muted);
@@ -635,7 +630,7 @@ td.slog-proj { overflow: visible; position: relative; }
    the key under a strip and each segment's tooltip say the answer in words. */
 :root, [data-theme="dark"] {
     --q-1: #338ced; --q-2: #e76624; --q-3: #00a888; --q-4: #d28e05; --q-5: #e24d8b; --q-6: #0aac23;
-    --q-plain: #6e7681;
+    --q-plain: #8b949e;
 }
 [data-theme="light"] {
     --q-1: #257de0; --q-2: #f47230; --q-3: #00b894; --q-4: #f2a600; --q-5: #ee7fac; --q-6: #008a17;
